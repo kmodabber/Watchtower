@@ -22,7 +22,7 @@ from watchtower.scanner.models import Finding, Host, Port, ScanResult
 from watchtower.store import models as m
 from watchtower.store.changes import detect_changes
 from watchtower.store.db import make_engine, make_sessionmaker, upgrade
-from watchtower.store.storage import save_scan
+from watchtower.store.storage import confirm_ownership, save_scan
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SUBNET = "192.168.8.0/24"
@@ -106,6 +106,16 @@ def _step(
 
 def _changes(session: Session) -> list[m.Change]:
     return list(session.scalars(select(m.Change).order_by(m.Change.id)))
+
+
+def _consent(db: Path) -> None:
+    """Real-engine scans need ownership consent (WT-75)."""
+    upgrade(db)
+    engine = make_engine(db)
+    with make_sessionmaker(engine)() as session:
+        confirm_ownership(session)
+        session.commit()
+    engine.dispose()
 
 
 def _device(session: Session, mac: str) -> m.Device:
@@ -361,6 +371,7 @@ def test_run_scan_sends_after_the_commit(tmp_path: Path, monkeypatch: pytest.Mon
         return httpx.Response(204)
 
     monkeypatch.setattr(httpx, "post", post)
+    _consent(db)
     engine = _two_scans()
     urls = {"webhook_url": WEBHOOK, "dashboard_url": DASHBOARD}
     assert run_scan(engine, "full", SUBNET, db, rules=[], **urls).alerted is True
@@ -376,6 +387,7 @@ def test_alert_problem_does_not_fail_the_scan(
         raise RuntimeError("alerts are broken")
 
     monkeypatch.setattr("watchtower.pipeline.send_alerts", broken)
+    _consent(tmp_path / "w.db")
     report = run_scan(_two_scans(), "full", SUBNET, tmp_path / "w.db", rules=[])
     assert report.alerted is False
     assert report.scan_id == 1
