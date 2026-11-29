@@ -5,6 +5,7 @@ description = "Home network scanner that flags risky settings in plain language"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "apscheduler>=3.11,<4",
     "alembic>=1.20.1",
     "fastapi>=0.162.7",
     "httpx>=0.28.1",  # Discord alerts (WT-68)

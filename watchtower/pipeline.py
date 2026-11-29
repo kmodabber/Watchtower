@@ -24,7 +24,7 @@ from watchtower.scanner.models import Finding, ScanResult, TypeGuess
 from watchtower.scanner.scan_engine import ScanEngine, ScanFailed
 from watchtower.store.changes import detect_changes
 from watchtower.store.db import make_engine, make_sessionmaker, upgrade
-from watchtower.store.models import SEVERITIES, Scan
+from watchtower.store.models import SEVERITIES, Scan, ScanRequest
 from watchtower.store.storage import save_scan
 
 log = logging.getLogger(__name__)
@@ -87,23 +87,33 @@ def analyse(
 
 
 def _record_failure(
-    db_path: str | Path, profile: str, subnet: str, trigger: str, error: str
+    db_path: str | Path,
+    profile: str,
+    subnet: str,
+    trigger: str,
+    error: str,
+    request_id: int | None = None,
 ) -> None:
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     engine = make_engine(db_path)
     try:
         with make_sessionmaker(engine).begin() as session:
-            session.add(
-                Scan(
-                    profile=profile,
-                    trigger=trigger,
-                    subnet=subnet,
-                    started_at=now,
-                    finished_at=now,
-                    status="failed",
-                    error=error,
-                )
+            scan = Scan(
+                profile=profile,
+                trigger=trigger,
+                subnet=subnet,
+                started_at=now,
+                finished_at=now,
+                status="failed",
+                error=error,
             )
+            session.add(scan)
+            session.flush()
+            if request_id is not None:
+                request = session.get(ScanRequest, request_id)
+                if request is None:
+                    raise ValueError(f"Unknown scan request {request_id}")
+                request.scan_id = scan.id
     finally:
         engine.dispose()
 
@@ -128,6 +138,7 @@ def run_scan(
     rules: list[dict[str, Any]] | None = None,
     webhook_url: str = "",
     dashboard_url: str = "",
+    request_id: int | None = None,
 ) -> ScanReport:
     """Scan ``target`` once, store the result, send alerts and return a report.
 
@@ -140,7 +151,7 @@ def run_scan(
     except (ScanFailed, ValueError, OSError) as exc:
         # ScanFailed: timeout or Nmap error. ValueError covers ScanParseError,
         # CommandNotAllowed and ModelError. OSError: Nmap or a fixture is missing.
-        _record_failure(db_path, profile, target, trigger, str(exc))
+        _record_failure(db_path, profile, target, trigger, str(exc), request_id=request_id)
         raise ScanError(f"{profile} scan of {target} failed: {exc}") from exc
 
     guesses, findings = analyse(result, rules if rules is not None else load_rules())
@@ -149,6 +160,11 @@ def run_scan(
         with make_sessionmaker(engine_db).begin() as session:
             scan = save_scan(session, result, guesses, trigger=trigger, findings=findings)
             scan_id = scan.id
+            if request_id is not None:
+                request = session.get(ScanRequest, request_id)
+                if request is None:
+                    raise ValueError(f"Unknown scan request {request_id}")
+                request.scan_id = scan_id
             # Read the kinds now: the rows are expired once the transaction commits.
             change_kinds = [c.kind for c in detect_changes(session, scan_id)]
         # After the commit: no network call may happen inside the scan's transaction.
