@@ -143,6 +143,9 @@ def _scan(args: argparse.Namespace) -> int:
             webhook_url=webhook_url,
             dashboard_url=dashboard_url,
         )
+    except NoConsent as e:
+        log.error("Not scanning: %s", e)
+        return 2
     except ScanError as e:
         log.error("%s", e)
         return 1
