@@ -1,4 +1,5 @@
 import DevicePage from "./DevicePage";
+import ScanNow from "./ScanNow";
 import { useDevices, useHealth } from "./api/queries";
 import { deviceRouteId, useHash } from "./route";
 
@@ -25,6 +26,10 @@ function Home() {
   const devices = useDevices();
   return (
     <>
+      <div className="home-toolbar">
+        <h2>Network overview</h2>
+        <ScanNow />
+      </div>
       <p>
         {devices.data
           ? `${devices.data.length} devices on your network.`

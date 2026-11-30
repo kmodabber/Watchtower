@@ -321,6 +321,13 @@ def create_app(
             raise HTTPException(404, "Scan not found")
         return ScanOut.model_validate(scan)
 
+    @app.get("/api/scan-requests/{request_id}", response_model=ScanRequestOut)
+    def get_scan_request(request_id: int, session: DB) -> ScanRequestOut:
+        req = session.get(ScanRequest, request_id)
+        if req is None:
+            raise HTTPException(404, "Scan request not found")
+        return ScanRequestOut.model_validate(req)
+
     @app.post("/api/scans", response_model=ScanRequestOut, status_code=202)
     def request_scan(session: DB, body: ScanRequestIn | None = None) -> ScanRequestOut:
         """Queue a Scan now request. The scanner always uses the configured subnet."""

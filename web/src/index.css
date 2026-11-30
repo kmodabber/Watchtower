@@ -49,3 +49,23 @@ body { margin: 0; }
 @media (min-width: 40rem) {
   .details { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* WT-80: Scan Now controls in the dashboard header row. */
+.home-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.home-toolbar h2 { margin: 0; font-size: 1.2rem; }
+.scan-now { display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; }
+.scan-now button {
+  background: #14213d; color: #fff; border: 0; border-radius: 0.4rem;
+  padding: 0.6rem 0.9rem; font: inherit; cursor: pointer;
+}
+.scan-now button:disabled { opacity: 0.55; cursor: not-allowed; }
+.scan-now button:focus-visible { outline: 3px solid #3273dc; outline-offset: 2px; }
+.scan-now-status { margin: 0; font-size: 0.85rem; color: #555; text-align: right; }
+.scan-now-status[data-state="failed"] { color: #b42318; }
