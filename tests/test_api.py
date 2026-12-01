@@ -81,6 +81,32 @@ def test_scans(client: TestClient) -> None:
     assert client.get("/api/scans/9999").status_code == 404
 
 
+def test_scan_request_status_can_be_polled(client: TestClient) -> None:
+    response = client.post("/api/scans", json={"profile": "full"})
+    assert response.status_code == 202
+    request_id = response.json()["id"]
+    url = f"/api/scan-requests/{request_id}"
+    pending = client.get(url)
+    assert pending.status_code == 200
+    assert pending.json()["picked_up_at"] is None
+    assert pending.json()["scan_id"] is None
+
+    from watchtower.store.models import ScanRequest, utcnow
+
+    scan_id = client.get("/api/scans").json()[0]["id"]
+    with client.app.state.sessionmaker.begin() as session:
+        scan_request = session.get(ScanRequest, request_id)
+        assert scan_request is not None
+        scan_request.picked_up_at = utcnow()
+        scan_request.scan_id = scan_id
+
+    updated = client.get(url)
+    assert updated.status_code == 200
+    assert updated.json()["picked_up_at"] is not None
+    assert updated.json()["scan_id"] == scan_id
+    assert client.get(f"/api/scan-requests/{request_id + 100000}").status_code == 404
+
+
 def test_scan_now_queues_a_request_and_accepts_no_target(client: TestClient) -> None:
     r = client.post("/api/scans", json={"profile": "quick"})
     assert r.status_code == 202

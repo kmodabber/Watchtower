@@ -42,6 +42,7 @@ export const api = {
     request<Change[]>(`/changes${query(filters)}`),
   scans: (limit?: number) => request<Scan[]>(`/scans${query({ limit })}`),
   scan: (id: number) => request<Scan>(`/scans/${id}`),
+  scanRequest: (id: number) => request<ScanRequest>(`/scan-requests/${id}`),
   scores: () => request<Score[]>("/scores"),
   // Writes. No target is ever sent: the scanner uses the configured subnet.
   requestScan: (profile: Profile = "full") =>
