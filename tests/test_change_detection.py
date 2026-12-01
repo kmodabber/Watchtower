@@ -15,7 +15,7 @@ from watchtower.scanner.scan_engine import FakeEngine
 from watchtower.store import models as m
 from watchtower.store.changes import detect_changes
 from watchtower.store.db import make_engine, make_sessionmaker, upgrade
-from watchtower.store.storage import save_scan
+from watchtower.store.storage import confirm_ownership, save_scan
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 LAB = "172.28.0.0/24"
@@ -75,6 +75,16 @@ def _failed(session: Session, profile: str, minute: int) -> None:
 
 def _changes(session: Session) -> list[m.Change]:
     return list(session.scalars(select(m.Change).order_by(m.Change.id)))
+
+
+def _consent(db: Path) -> None:
+    """Real-engine scans need ownership consent (WT-75)."""
+    upgrade(db)
+    engine = make_engine(db)
+    with make_sessionmaker(engine)() as session:
+        confirm_ownership(session)
+        session.commit()
+    engine.dispose()
 
 
 def _device(session: Session, mac: str) -> m.Device:
@@ -264,6 +274,7 @@ class _SavedScans:
 
 def test_run_scan_records_changes(tmp_path: Path) -> None:
     db = tmp_path / "w.db"
+    _consent(db)
     engine = _SavedScans(
         _scan([_host(TV, 80)], minute=0),
         _scan([_host(TV, 80, 23), _host(LAPTOP)], minute=15),

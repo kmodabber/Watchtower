@@ -199,6 +199,12 @@ def test_pipeline_failure_does_not_duplicate_failed_scan(tmp_path: Path) -> None
         def run(self, profile: str, target: str):
             raise ScanFailed("Nmap failed")
 
+    engine = make_engine(db)
+    try:
+        with make_sessionmaker(engine).begin() as session:
+            session.merge(Setting(key="ownership_confirmed", value="1"))
+    finally:
+        engine.dispose()
     service._runner = lambda profile, trigger, request_id: run_scan(
         BrokenEngine(), profile, TARGET, db, trigger=trigger, request_id=request_id
     )

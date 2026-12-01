@@ -1,6 +1,6 @@
 """The watchtower command line entry point.
 
-Subcommands so far: scan, db upgrade, db seed, web. Later tickets add consent and scanner.
+Subcommands: scan, consent, scanner, db upgrade, db seed, web.
 """
 
 import argparse
@@ -30,6 +30,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="replay saved lab scans from DIR (lab-quick.xml, lab-full.xml) instead of "
         "running Nmap, e.g. tests/fixtures",
     )
+
+    consent = sub.add_parser(
+        "consent", help="confirm you own this network; no scan runs until you do"
+    )
+    consent.add_argument(
+        "--i-own-this-network",
+        action="store_true",
+        required=True,
+        help="I own this network, or have permission to scan it",
+    )
+    consent.add_argument("--db", default=str(DEFAULT_DB_PATH), help="database file (%(default)s)")
 
     scanner = sub.add_parser("scanner", help="run scheduled scans and Scan now requests")
     scanner.add_argument("--config", help="config file (default: $WATCHTOWER_CONFIG)")
@@ -69,7 +80,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             log.error("%s", exc)
             return 2
         return 0
-    if args.command == "db":
+    if args.command == "consent":
+        from watchtower.store.db import make_engine, make_sessionmaker, upgrade
+        from watchtower.store.storage import confirm_ownership
+
+        upgrade(args.db)
+        engine = make_engine(args.db)
+        try:
+            with make_sessionmaker(engine).begin() as session:
+                at = confirm_ownership(session)
+        finally:
+            engine.dispose()
+        log.info("Ownership confirmed at %s; scans may now run", at)
+    elif args.command == "db":
         if args.db_command == "upgrade":
             from watchtower.store.db import upgrade
 
@@ -99,7 +122,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _scan(args: argparse.Namespace) -> int:
     """watchtower scan (WT-102): guardrail, scan, identify, rules, store, report."""
-    from watchtower.pipeline import ScanError, format_report, run_scan
+    from watchtower.pipeline import NoConsent, ScanError, format_report, run_scan
     from watchtower.scanner.scan_engine import FakeEngine, NmapEngine
     from watchtower.scheduler import ScannerAlreadyRunning, scanner_lock
 
@@ -136,6 +159,9 @@ def _scan(args: argparse.Namespace) -> int:
                 webhook_url=webhook_url,
                 dashboard_url=dashboard_url,
             )
+    except NoConsent as e:
+        log.error("Not scanning: %s", e)
+        return 2
     except ScannerAlreadyRunning as e:
         log.error("%s", e)
         return 2
