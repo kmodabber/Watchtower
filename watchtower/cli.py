@@ -31,6 +31,11 @@ def build_parser() -> argparse.ArgumentParser:
         "running Nmap, e.g. tests/fixtures",
     )
 
+    scanner = sub.add_parser("scanner", help="run scheduled scans and Scan now requests")
+    scanner.add_argument("--config", help="config file (default: $WATCHTOWER_CONFIG)")
+    scanner.add_argument("--db", help="database path override")
+    scanner.add_argument("--fake", metavar="DIR", help="replay saved lab fixtures without Nmap")
+
     db = sub.add_parser("db", help="create, migrate or seed the database")
     db_sub = db.add_subparsers(dest="db_command", required=True, metavar="<action>")
     for name, text in (
@@ -55,6 +60,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "scan":
         return _scan(args)
+    if args.command == "scanner":
+        from watchtower.scheduler import ScannerAlreadyRunning, run_scanner
+
+        try:
+            run_scanner(config_path=args.config, db_path=args.db, fake_dir=args.fake)
+        except ScannerAlreadyRunning as exc:
+            log.error("%s", exc)
+            return 2
+        return 0
     if args.command == "db":
         if args.db_command == "upgrade":
             from watchtower.store.db import upgrade
@@ -87,6 +101,7 @@ def _scan(args: argparse.Namespace) -> int:
     """watchtower scan (WT-102): guardrail, scan, identify, rules, store, report."""
     from watchtower.pipeline import ScanError, format_report, run_scan
     from watchtower.scanner.scan_engine import FakeEngine, NmapEngine
+    from watchtower.scheduler import ScannerAlreadyRunning, scanner_lock
 
     if args.fake:
         # Replays a saved scan: no network, so no guardrail or config needed.
@@ -112,14 +127,18 @@ def _scan(args: argparse.Namespace) -> int:
         dashboard_url = config.dashboard_url
 
     try:
-        report = run_scan(
-            engine,
-            args.profile,
-            target,
-            db_path,
-            webhook_url=webhook_url,
-            dashboard_url=dashboard_url,
-        )
+        with scanner_lock(db_path):
+            report = run_scan(
+                engine,
+                args.profile,
+                target,
+                db_path,
+                webhook_url=webhook_url,
+                dashboard_url=dashboard_url,
+            )
+    except ScannerAlreadyRunning as e:
+        log.error("%s", e)
+        return 2
     except ScanError as e:
         log.error("%s", e)
         return 1
