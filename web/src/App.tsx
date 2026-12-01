@@ -1,4 +1,5 @@
 import DevicePage from "./DevicePage";
+import DeviceList from "./components/DeviceList";
 import { useDevices, useHealth } from "./api/queries";
 import { deviceRouteId, useHash } from "./route";
 
@@ -25,12 +26,9 @@ function Home() {
   const devices = useDevices();
   return (
     <>
-      <p>
-        {devices.data
-          ? `${devices.data.length} devices on your network.`
-          : "Loading devices…"}
-      </p>
-      <p className="muted">Device list, device page and findings.</p>
+      <h2>Devices</h2>
+      {devices.data && <p className="muted">{devices.data.length} devices on your network.</p>}
+      <DeviceList />
     </>
   );
 }
