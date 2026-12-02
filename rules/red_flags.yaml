@@ -11,7 +11,6 @@
 #   references    links, optional
 #
 # Every rule needs a lab device that triggers it and one that does not (TC-10).
-# RF-RDP, RF-VNC and RF-ADB have no lab device that triggers them yet.
 
 - id: RF-TELNET
   title: Telnet is open
