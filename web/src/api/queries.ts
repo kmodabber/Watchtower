@@ -7,8 +7,8 @@ export const useHealth = () =>
   useQuery({ queryKey: ["health"], queryFn: api.health });
 export const useDevices = () =>
   useQuery({ queryKey: ["devices"], queryFn: api.devices });
-export const useFindings = () =>
-  useQuery({ queryKey: ["findings"], queryFn: () => api.findings() });
+export const useFindings = (open?: boolean) =>
+  useQuery({ queryKey: ["findings", { open }], queryFn: () => api.findings({ open }) });
 export const useChanges = () =>
   useQuery({ queryKey: ["changes"], queryFn: () => api.changes() });
 export const useScans = () =>

@@ -3,18 +3,39 @@
 body { margin: 0; }
 
 .layout { min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
-.header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 0.75rem 1rem; background: #14213d; color: #fff;
-}
-.header h1 { margin: 0; font-size: 1.1rem; }
 .content { padding: 1rem; width: 100%; max-width: 60rem; margin: 0 auto; }
 .muted { color: #666; }
 
+/* Header: brand + nav on the left, status + Scan Now on the right. Nav gets its own row on phones. */
+.header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem; background: #14213d; color: #fff;
+}
+.header h1 { margin: 0; font-size: 1.1rem; }
+.nav { display: flex; gap: 1.25rem; order: 3; flex-basis: 100%; }
+.nav a {
+  color: #cfd6e4; text-decoration: none; padding: 0.35rem 0;
+  border-bottom: 2px solid transparent;
+}
+.nav a:hover { color: #fff; }
+.nav a[aria-current="page"] { color: #fff; border-bottom-color: #fff; }
+.header-actions { display: flex; align-items: flex-start; gap: 0.75rem 1rem; margin-left: auto; }
+.status { font-size: 0.85rem; color: #cfd6e4; padding-top: 0.6rem; }
+.header .scan-now-status { color: #cfd6e4; }
+.header .scan-now-status[data-state="failed"] { color: #ffb4a9; }
+
 @media (min-width: 40rem) {
   .header { padding: 1rem 2rem; }
+  .nav { order: 0; flex-basis: auto; margin-left: 1rem; }
   .content { padding: 2rem; }
 }
+
+/* Page titles: same shape on every page */
+.page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-bottom: 1rem; }
+.page-title h2 { margin: 0; font-size: 1.3rem; }
+.page-title p { margin: 0; }
+
+
 /* Severity badges (.sev-*): reusable on any page. */
 .badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0; }
 .badge {
@@ -25,6 +46,15 @@ body { margin: 0; }
 .sev-medium { background: #f79009; color: #1a1a1a; }
 .sev-low { background: #fedf89; color: #1a1a1a; }
 .sev-info { background: #d1e0ff; color: #1a1a1a; }
+
+/* Finding cards (findings page and device page) */
+.finding { background: #fff; border: 1px solid #e4e7ec; border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.finding h3, .finding h4 { margin: 0.25rem 0; font-size: 1rem; }
+.finding p { margin: 0.4rem 0; }
+.finding.closed { opacity: 0.6; }
+.finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.finding-head h3 { margin: 0; }
+.finding-meta { color: #666; font-size: 0.9rem; }
 
 /* Device page */
 .back { display: inline-block; margin-bottom: 1rem; color: #14213d; }
@@ -39,13 +69,10 @@ body { margin: 0; }
 .table-scroll { overflow-x: auto; }
 .table-scroll table { border-collapse: collapse; width: 100%; white-space: nowrap; }
 .table-scroll th, .table-scroll td { text-align: left; padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid #e4e7ec; }
-.finding { background: #fff; border: 1px solid #e4e7ec; border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
-.finding h4 { margin: 0.25rem 0; }
-.finding p { margin: 0.4rem 0; }
-.finding.closed { opacity: 0.6; }
 .changes { padding-left: 1.25rem; }
 .changes time { color: #666; margin-right: 0.25rem; }
 
+/* Device list */
 .device-table { width: 100%; border-collapse: collapse; background: #fff; }
 .device-table th, .device-table td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid #e3e6ea; }
 .device-table th button { all: unset; cursor: pointer; font-weight: 600; }
@@ -70,29 +97,18 @@ body { margin: 0; }
   .details { grid-template-columns: repeat(2, 1fr); }
 }
 
-/* WT-80: Scan Now controls in the dashboard header row. */
-.home-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
 
-.home-toolbar h2 {
-  margin: 0;
-  font-size: 1.2rem;
-}
-
-.scan-now {
+/* Shared button styling for Scan Now and sort controls */
+.scan-now,
+.sort-picker {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.4rem;
 }
 
-.scan-now button {
+.scan-now button,
+.sort-picker button {
   background: #14213d;
   color: #fff;
   border: 0;
@@ -101,7 +117,48 @@ body { margin: 0; }
   font: inherit;
   cursor: pointer;
 }
-.scan-now button:disabled { opacity: 0.55; cursor: not-allowed; }
-.scan-now button:focus-visible { outline: 3px solid #3273dc; outline-offset: 2px; }
-.scan-now-status { margin: 0; font-size: 0.85rem; color: #555; text-align: right; }
-.scan-now-status[data-state="failed"] { color: #b42318; }
+
+/* Sort controls retain their secondary appearance */
+.sort-picker button {
+  background: #fff;
+  color: #14213d;
+  border: 1px solid #14213d;
+}
+
+.sort-picker select {
+  font: inherit;
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.4rem;
+  border: 1px solid #c8cdd4;
+}
+
+/* Header Scan Now variation */
+.header .scan-now button {
+  background: #fff;
+  color: #14213d;
+  border-color: #fff;
+}
+
+/* Scan Now states */
+.scan-now button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.scan-now button:focus-visible,
+.sort-picker button:focus-visible {
+  outline: 3px solid #3273dc;
+  outline-offset: 2px;
+}
+
+/* Scan Now status */
+.scan-now-status {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #555;
+  text-align: right;
+}
+
+.scan-now-status[data-state="failed"] {
+  color: #b42318;
+}

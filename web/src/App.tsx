@@ -1,49 +1,62 @@
 import DevicePage from "./DevicePage";
-import DeviceList from "./components/DeviceList";
 import ScanNow from "./ScanNow";
 import { useDevices, useHealth } from "./api/queries";
-import { deviceRouteId, useHash } from "./route";
+import DeviceList from "./components/DeviceList";
+import FindingsPage from "./components/FindingsPage";
+import { deviceRouteId, findingsHref, isFindingsRoute, useHash } from "./route";
 
 export default function App() {
   const health = useHealth();
-  const deviceId = deviceRouteId(useHash());
+  const hash = useHash();
+  const deviceId = deviceRouteId(hash);
+  const onFindings = isFindingsRoute(hash);
 
   return (
     <div className="layout">
       <header className="header">
         <h1>Watchtower</h1>
-        <span className="status">
-          {health.isError ? "API unreachable" : health.data?.database_ok ? "Online" : "Loading…"}
-        </span>
+        <nav className="nav" aria-label="Main">
+          <a href="#/" aria-current={onFindings ? undefined : "page"}>
+            Devices
+          </a>
+          <a href={findingsHref} aria-current={onFindings ? "page" : undefined}>
+            Findings
+          </a>
+        </nav>
+        <div className="header-actions">
+          <span className="status">
+            {health.isError ? "API unreachable" : health.data?.database_ok ? "Online" : "Loading…"}
+          </span>
+          <ScanNow />
+        </div>
       </header>
       <main className="content">
-        {deviceId === null ? <Home /> : <DevicePage key={deviceId} rawId={deviceId} />}
+        {onFindings ? (
+          <FindingsPage />
+        ) : deviceId === null ? (
+          <DevicesHome />
+        ) : (
+          <DevicePage key={deviceId} rawId={deviceId} />
+        )}
       </main>
     </div>
   );
 }
 
-function Home() {
+function DevicesHome() {
   const devices = useDevices();
+  const count = devices.data?.length;
   return (
     <>
-      <h2>Devices</h2>
-      {devices.data && <p className="muted">{devices.data.length} devices on your network.</p>}
-      
-      <DeviceList />
-      
-      <div className="home-toolbar">
-        <h2>Network overview</h2>
-        
-        <ScanNow />
-      
+      <div className="page-title">
+        <h2>Devices</h2>
+        {count !== undefined && (
+          <p className="muted">
+            {count} {count === 1 ? "device" : "devices"} on your network
+          </p>
+        )}
       </div>
-      <p>
-        {devices.data
-          ? `${devices.data.length} devices on your network.`
-          : "Loading devices…"}
-      </p>
-      <p className="muted">Device list, device page and findings.</p>
+      <DeviceList />
     </>
   );
 }
